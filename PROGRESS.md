@@ -9,7 +9,7 @@
 - Added regression coverage for scheduler/domain edge cases and concurrent telemetry submissions.
 - Documented the architecture, scoring/state machine, crash recovery, assumptions, implementation status, and AI/tool usage in `README.md`.
 - Added API request examples, a detailed endpoint-by-endpoint API reference, and an engine diagram.
-- Added a Render Blueprint for a single-instance production service, built UI/API hosting, health checks, automatic deploys, and persistent SQLite storage.
+- Added a Windows double-click launcher that installs dependencies if needed, builds the production app, starts the API/UI server, waits for health, and opens the browser.
 
 ## Verification
 
@@ -23,4 +23,4 @@
 
 - Expand restart integration and property-style testing.
 - Add authentication/authorization, a production controller adapter, and shared locking before deployment or multi-instance operation.
-- Create the Render Blueprint from the user's Render account to receive the live deployment URL; this repository cannot create billable hosting resources without account access and explicit confirmation.
+- The app runs locally through the launcher; a browser-only static page cannot provide the API, persistence, or simulation behavior without a server process.

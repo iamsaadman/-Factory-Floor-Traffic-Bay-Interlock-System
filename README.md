@@ -1,38 +1,22 @@
 # Factory Floor Traffic & Bay Interlock System
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/iamsaadman/-Factory-Floor-Traffic-Bay-Interlock-System)
-
 A simulation of an industrial junction controller for forklifts, employee vehicles, delivery trucks, and emergency vehicles. It demonstrates event-driven scheduling, safety invariants, persistence, controller acknowledgements, and an operator console. This is an assessment/demo system: it is **not certified or suitable for controlling real machinery or safety-critical traffic**.
 
-## Run and verify
+## Run the app
 
-Requirements: Node.js 20+ and npm. From the repository root:
+On Windows, install Node.js 20+ once, then double-click [`Start-Interlock.bat`](./Start-Interlock.bat). It installs dependencies if needed, builds the production frontend/backend, starts the server, waits for its health check, and opens the complete app in your browser. Keep the server window open while using the app.
 
+The app and API are served together at <http://localhost:3001>. To stop it, close the server window.
+
+For development and verification only:
 ```powershell
-npm install
+npm ci
 npm run dev
-```
-
-- Operator console: <http://localhost:5173>
-- REST API: <http://localhost:3001>
-- Health check: <http://localhost:3001/api/health>
-
-The development command starts both workspaces. In a separate terminal, run:
-
-```powershell
 npm test
 npm run build
 ```
 
-For a production-style local run, build once and start the single backend process; it serves both the built frontend and API:
-
-```powershell
-npm ci
-npm run build
-npm start
-```
-
-The Render Blueprint and deployment steps are in [`docs/deployment.md`](docs/deployment.md). The same-origin API reference is in [`docs/API.md`](docs/API.md).
+The production server can also be started manually with `npm start` after `npm run build`. The same-origin API reference is in [`docs/API.md`](docs/API.md).
 
 Environment variables (optional):
 
@@ -53,7 +37,7 @@ Environment variables (optional):
 | `backend/src/controller` | Controller adapter interface and simulator |
 | `backend/tests` | Domain, API, and persistence tests |
 | `frontend/src` | React operator console, API client, and live query state |
-| `docs` | API reference, deployment steps, REST Client examples, Postman collection, and engine diagram |
+| `docs` | API reference, REST Client examples, Postman collection, and engine diagram |
 
 ## Full-Stack Tech Stack
 
@@ -64,7 +48,7 @@ Environment variables (optional):
 | Persistence | SQLite via `better-sqlite3`, WAL, transactional repositories |
 | Live updates | REST plus Server-Sent Events, with frontend polling |
 | Tests | Vitest unit, API, and persistence suites |
-| Deployment | One Render Node web service, built frontend served by Fastify, persistent disk for SQLite |
+| Runtime | One Node process serves the built frontend and Fastify API |
 
 ## 1. Architecture and Concurrency Strategy
 
