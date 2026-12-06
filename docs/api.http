@@ -1,0 +1,29 @@
+### Health
+GET http://localhost:3001/api/health
+
+### Create Junction
+POST http://localhost:3001/api/junctions
+Content-Type: application/json
+
+{"id":"junction-b","name":"Junction B"}
+
+### Junction state
+GET http://localhost:3001/api/junctions/junction-a
+
+### Arrive Truck North
+POST http://localhost:3001/api/telemetry/events
+Content-Type: application/json
+
+{"event_id":"truck-1","junction_id":"junction-a","vehicle_id":"truck-1","vehicle_type":"TRUCK","direction":"NORTH","sequence_no":1,"timestamp":0,"type":"VEHICLE_ARRIVED"}
+
+### Emergency East
+POST http://localhost:3001/api/telemetry/events
+Content-Type: application/json
+
+{"event_id":"emergency-1","junction_id":"junction-a","vehicle_id":"emergency-1","vehicle_type":"EMERGENCY","direction":"EAST","sequence_no":1,"timestamp":0,"type":"VEHICLE_ARRIVED"}
+
+### Manual Request South
+POST http://localhost:3001/api/junctions/junction-a/commands
+Content-Type: application/json
+
+{"type":"MANUAL_GREEN_REQUEST","direction":"SOUTH","duration":60}

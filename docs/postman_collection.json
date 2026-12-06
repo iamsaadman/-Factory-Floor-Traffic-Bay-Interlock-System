@@ -1,0 +1,9 @@
+{
+  "info": { "name": "Factory Interlock API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "item": [
+    { "name": "Health", "request": { "method": "GET", "url": "http://localhost:3001/api/health" } },
+    { "name": "List Junctions", "request": { "method": "GET", "url": "http://localhost:3001/api/junctions" } },
+    { "name": "Get Junction", "request": { "method": "GET", "url": "http://localhost:3001/api/junctions/junction-a" } },
+    { "name": "Vehicle Arrived", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"event_id\":\"truck-1\",\n  \"junction_id\":\"junction-a\",\n  \"vehicle_id\":\"truck-1\",\n  \"vehicle_type\":\"TRUCK\",\n  \"direction\":\"NORTH\",\n  \"sequence_no\":1,\n  \"timestamp\":0,\n  \"type\":\"VEHICLE_ARRIVED\"\n}" }, "url": "http://localhost:3001/api/telemetry/events" } }
+  ]
+}
