@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError, type HistoryFilters, type Mode } from './api/client'
+import { api, apiUrl, ApiError, type HistoryFilters, type Mode } from './api/client'
 import type { Direction, JunctionState, SignalColor } from './api/types'
 
 const directions: Direction[] = ['NORTH', 'SOUTH', 'EAST', 'WEST']
@@ -65,7 +65,7 @@ export default function App() {
   })
 
   useEffect(() => {
-    const source = new EventSource(`/api/junctions/${encodeURIComponent(selected)}/stream`)
+    const source = new EventSource(apiUrl(`/api/junctions/${encodeURIComponent(selected)}/stream`))
     source.onopen = () => setStreamStatus('Live updates connected')
     source.onmessage = (event) => {
       try {

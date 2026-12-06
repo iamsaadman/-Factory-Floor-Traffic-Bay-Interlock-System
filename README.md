@@ -18,6 +18,24 @@ npm run build
 
 The production server can also be started manually with `npm start` after `npm run build`. The same-origin API reference is in [`docs/API.md`](docs/API.md).
 
+## Hosted deployment (GitHub Pages + Render)
+
+The GitHub Pages URL serves the React frontend; Render runs the Fastify API and persistent SQLite database. GitHub Actions builds and publishes the frontend on each push to `main`. You do not need to run npm commands locally to deploy. GitHub Pages cannot run the API itself.
+
+### 1. Deploy the API on Render
+
+1. In Render, create or update a Blueprint from this repository. The checked-in [`render.yaml`](render.yaml) configures the Node service, SQLite disk, environment, and `/api/health` check.
+2. Wait for the service to deploy and for `https://factory-floor-interlock.onrender.com/api/health` to return `{"status":"ok"}`. If Render assigns a different service URL, set the GitHub Actions variable `VITE_API_BASE_URL` to that URL.
+
+### 2. Deploy the frontend on GitHub Pages
+
+1. In the GitHub repository, open **Settings → Pages** and choose **GitHub Actions** as the build and deployment source.
+2. If the Render URL differs from `https://factory-floor-interlock.onrender.com`, open **Settings → Secrets and variables → Actions → Variables** and create `VITE_API_BASE_URL` with the Render origin (no trailing slash or `/api` path). The workflow defaults to the Render URL above when no variable is set.
+3. Run **Deploy frontend to GitHub Pages** from the Actions tab, or push a change to `main`. The workflow builds the app with the project Pages path and deploys `frontend/dist`.
+4. Visit <https://iamsaadman.github.io/-Factory-Floor-Traffic-Bay-Interlock-System/>. The dashboard's REST calls and live event stream use the Render API.
+
+If the frontend reports a network/CORS error, verify the Render health URL and, if overridden, the GitHub Actions variable. Changing `VITE_API_BASE_URL` requires a new Pages build. The API is unauthenticated and is intended only for this assessment/demo; do not expose it to sensitive or safety-critical traffic.
+
 Environment variables (optional):
 
 | Variable | Default | Purpose |
@@ -25,6 +43,7 @@ Environment variables (optional):
 | `PORT` | `3001` | Backend listen port |
 | `DB_PATH` | `./data/interlock.db` | SQLite database file; use a persistent volume path when deployed |
 | `LOG_LEVEL` | `info` | Fastify log level |
+| `CORS_ORIGINS` | `http://localhost:5173,https://iamsaadman.github.io` | Comma-separated allowed browser origins |
 
 ## Project Structure
 
@@ -159,7 +178,7 @@ Typical crash points are handled conservatively:
 - **Manual conflict policy:** The actor provides ordering, and the domain accepts or rejects each command based on the live phase/mode. There is no user identity, authorization, command coalescing, or operator-priority model.
 - **Audit filters:** The history API and console support event type, direction, mode, date range, and pagination.
 - **Stress test:** The console sends four unique telemetry/command requests plus a duplicate event concurrently. A manual request can be rejected by the current safety mode; individual response status and reason are shown rather than treating that rejection as a transport failure.
-- **Deployment:** There is no authentication/authorization, production controller adapter, MQTT transport, or multi-process locking. CORS is configured for the local Vite origin. This implementation is for local assessment/demo use only.
+- **Deployment:** GitHub Actions deploys the frontend to Pages and the Render Blueprint provisions the API and SQLite disk. The Render service and GitHub Pages Actions source must be activated in the account. There is no authentication/authorization, production controller adapter, MQTT transport, or multi-process locking. This implementation is for assessment/demo use only.
 
 ## 5. Implementation Status and Next Steps
 

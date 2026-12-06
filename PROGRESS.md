@@ -10,11 +10,13 @@
 - Documented the architecture, scoring/state machine, crash recovery, assumptions, implementation status, and AI/tool usage in `README.md`.
 - Added API request examples, a detailed endpoint-by-endpoint API reference, and an engine diagram.
 - Added a Windows double-click launcher that installs dependencies if needed, builds the production app, starts the API/UI server, waits for health, and opens the browser.
+- Added GitHub Pages frontend deployment via Actions and a Render backend Blueprint with a persistent SQLite disk, health check, and cross-origin API access.
 
 ## Verification
 
-- `npm test`: 20 tests passed across 4 test files.
-- `npm run build`: backend TypeScript and frontend production build passed.
+- `npm test`: 21 tests passed across 4 test files, including GitHub Pages CORS preflight coverage.
+- `npm run build` with the Pages base path and a Render API URL configured: backend TypeScript and frontend production build passed.
+- Deployment config checks: generated frontend asset paths use the GitHub Pages project path, and the configured API origin is embedded in the bundle.
 - Production-mode smoke test: `/` and an SPA route returned the built UI; `/api/health` returned `ok`; unknown API routes returned JSON `404`.
 - `npm audit --omit=dev`: no high or critical production advisories remain; two moderate transitive `glob`/`minimatch` advisories remain.
 - `git diff --check` reports trailing whitespace in `backend/src/api/schemas.ts`; that file's whitespace-only change pre-dated this work and was left untouched.
@@ -23,4 +25,4 @@
 
 - Expand restart integration and property-style testing.
 - Add authentication/authorization, a production controller adapter, and shared locking before deployment or multi-instance operation.
-- The app runs locally through the launcher; a browser-only static page cannot provide the API, persistence, or simulation behavior without a server process.
+- Activate the Render Blueprint and switch GitHub Pages to its Actions deployment source. The hosted API is unauthenticated and remains an assessment/demo system; do not use it to control real machinery.

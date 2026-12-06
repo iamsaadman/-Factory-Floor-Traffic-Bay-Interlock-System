@@ -7,7 +7,9 @@ This reference describes the current simulation API. The API has no authenticati
 | Environment | Base URL |
 |---|---|
 | Local development | `http://localhost:3001` |
-| Deployment | The URL assigned to the selected hosting service |
+| Hosted API | The public Render service origin |
+
+The GitHub Pages frontend reads the API origin from the build-time `VITE_API_BASE_URL` variable, defaulting to `https://factory-floor-interlock.onrender.com`. The backend must include `https://iamsaadman.github.io` in `CORS_ORIGINS` for browser requests and the live event stream to work.
 
 JSON request bodies use `Content-Type: application/json`. Timestamps are Unix epoch milliseconds. The telemetry `timestamp` is retained as event metadata; scheduling wait time uses server receipt time.
 

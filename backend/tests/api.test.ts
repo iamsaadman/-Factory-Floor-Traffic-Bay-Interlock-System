@@ -2,6 +2,39 @@ import { describe, expect, it, afterEach } from 'vitest'
 import { createServer } from '../src/api/server.js'
 
 describe('REST API', () => {
+  it('allows GitHub Pages preflight requests and rejects unconfigured origins', async () => {
+    const previousOrigins = process.env.CORS_ORIGINS
+    delete process.env.CORS_ORIGINS
+    const server = await createServer(':memory:')
+    try {
+      const allowed = await server.inject({
+        method: 'OPTIONS',
+        url: '/api/telemetry/events',
+        headers: {
+          origin: 'https://iamsaadman.github.io',
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'content-type',
+        },
+      })
+      expect(allowed.headers['access-control-allow-origin']).toBe('https://iamsaadman.github.io')
+
+      const rejected = await server.inject({
+        method: 'OPTIONS',
+        url: '/api/telemetry/events',
+        headers: {
+          origin: 'https://untrusted.example',
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'content-type',
+        },
+      })
+      expect(rejected.headers['access-control-allow-origin']).toBeUndefined()
+    } finally {
+      await server.close()
+      if (previousOrigins === undefined) delete process.env.CORS_ORIGINS
+      else process.env.CORS_ORIGINS = previousOrigins
+    }
+  })
+
   it('health, validation, duplicate telemetry and unknown junction', async () => {
     const server = await createServer(':memory:')
     const health = await server.inject({ method: 'GET', url: '/api/health' })

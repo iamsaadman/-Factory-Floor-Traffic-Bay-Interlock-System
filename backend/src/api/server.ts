@@ -23,7 +23,11 @@ const directionSchema = z.enum(['NORTH', 'SOUTH', 'EAST', 'WEST'])
 
 export async function createServer(dbPath = process.env.DB_PATH ?? './data/interlock.db') {
   const server = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } })
-  await server.register(cors, { origin: ['http://localhost:5173'] })
+  const allowedOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173,https://iamsaadman.github.io')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+  await server.register(cors, { origin: allowedOrigins })
   const db = openDatabase(dbPath)
   const controller = new SimulatedController()
   let registry: ActorRegistry
