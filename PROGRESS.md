@@ -20,4 +20,4 @@
 
 - Expand restart integration and property-style testing.
 - Add authentication/authorization, a production controller adapter, and shared locking before deployment or multi-instance operation.
-- The current repository has no configured Git remote, and the supplied URL reports no branch refs; publishing has not been performed.
+- The implementation was published to `origin/main` in commits `af65e3f` (backend safety/concurrency) and `4325993` (console, CI, and documentation).
