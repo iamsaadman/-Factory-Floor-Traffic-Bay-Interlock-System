@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, apiUrl, ApiError, type HistoryFilters, type Mode } from './api/client'
+import { api, apiUrl, ApiError, isBrowserSimulator, resetBrowserSimulation, type HistoryFilters, type Mode } from './api/client'
 import type { Direction, JunctionState, SignalColor } from './api/types'
 
 const directions: Direction[] = ['NORTH', 'SOUTH', 'EAST', 'WEST']
@@ -42,9 +42,13 @@ export default function App() {
   const [stressResults, setStressResults] = useState<StressResult[]>([])
   const [controllerBehaviour, setControllerBehaviour] = useState<'NORMAL' | 'MANUAL_MODE' | 'OFFLINE' | 'NACK_NEXT' | 'DELAYED'>('NORMAL')
   const [controllerDelay, setControllerDelay] = useState(1000)
-  const [tourStep, setTourStep] = useState<number | null>(() =>
-    window.localStorage.getItem('factory-interlock-tour-complete') === 'true' ? null : 0,
-  )
+  const [tourStep, setTourStep] = useState<number | null>(() => {
+    try {
+      return window.localStorage.getItem('factory-interlock-tour-complete') === 'true' ? null : 0
+    } catch {
+      return 0
+    }
+  })
 
   const junctions = useQuery({ queryKey: ['junctions'], queryFn: api.junctions, retry: 1 })
   const stateQuery = useQuery({ queryKey: ['state', selected], queryFn: () => api.state(selected), refetchInterval: 1000, retry: 1 })
@@ -65,6 +69,10 @@ export default function App() {
   })
 
   useEffect(() => {
+    if (isBrowserSimulator) {
+      setStreamStatus('Browser-local simulation')
+      return
+    }
     const source = new EventSource(apiUrl(`/api/junctions/${encodeURIComponent(selected)}/stream`))
     source.onopen = () => setStreamStatus('Live updates connected')
     source.onmessage = (event) => {
@@ -77,6 +85,14 @@ export default function App() {
     source.onerror = () => setStreamStatus('Live updates reconnecting…')
     return () => source.close()
   }, [selected, queryClient])
+
+  useEffect(() => {
+    const onSimulationError = (event: Event) => {
+      if (event instanceof CustomEvent && typeof event.detail === 'string') setBanner(event.detail)
+    }
+    window.addEventListener('factory-interlock-simulation-error', onSimulationError)
+    return () => window.removeEventListener('factory-interlock-simulation-error', onSimulationError)
+  }, [])
 
   const action = useMutation({
     mutationFn: (work: () => Promise<unknown>) => work(),
@@ -163,7 +179,11 @@ export default function App() {
   }
 
   const finishTour = () => {
-    window.localStorage.setItem('factory-interlock-tour-complete', 'true')
+    try {
+      window.localStorage.setItem('factory-interlock-tour-complete', 'true')
+    } catch {
+      setBanner('The tour preference could not be saved, so it may appear again on your next visit.')
+    }
     setTourStep(null)
   }
   const resetHistoryPage = () => setHistoryOffset(0)
@@ -178,9 +198,9 @@ export default function App() {
       )}
 
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Factory Floor Interlock home">
+        <a className="brand" href={import.meta.env.BASE_URL} aria-label="Factory Floor Interlock home">
           <span className="brand-mark" aria-hidden="true">FI</span>
-          <span><strong>Factory Floor</strong><small>INTERLOCK CONTROL</small></span>
+          <span><strong>Factory Floor</strong><small>{isBrowserSimulator ? 'BROWSER SIMULATION' : 'INTERLOCK CONTROL'}</small></span>
         </a>
         <div className="topbar-controls">
           <label className="junction-picker">
@@ -189,6 +209,19 @@ export default function App() {
               {junctions.data?.map((junction) => <option key={junction.id} value={junction.id}>{junction.name}</option>)}
             </select>
           </label>
+          {isBrowserSimulator && (
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => {
+                if (window.confirm('Reset simulation data saved in this browser?')) {
+                  void resetBrowserSimulation().then(() => window.location.reload()).catch((error: unknown) => setBanner(errorMessage(error)))
+                }
+              }}
+            >
+              Reset local data
+            </button>
+          )}
           <button className="tour-button" type="button" onClick={() => setTourStep(0)}>Take the tour</button>
         </div>
       </header>
@@ -198,6 +231,7 @@ export default function App() {
           <p className="eyebrow">OPERATIONS OVERVIEW</p>
           <h1>Junction control</h1>
           <p className="intro-copy">Monitor signal safety, simulate vehicle events, and inspect every controller decision.</p>
+          {isBrowserSimulator && <p className="safety-note">Browser-only demo: simulation data is saved in this browser and is not shared with other devices.</p>}
         </div>
         {state && (
           <div className="intro-status">
@@ -244,7 +278,7 @@ export default function App() {
                   <span>PHASE</span><strong>{state.phase.replaceAll('_', ' ')}</strong><b>{(countdown / 1000).toFixed(1)}s</b>
                 </div>
               </div>
-              <div className="legend"><span><i className="light red" />Red</span><span><i className="light yellow" />Yellow</span><span><i className="light green" />Green</span><span>Signals display backend-confirmed state.</span></div>
+              <div className="legend"><span><i className="light red" />Red</span><span><i className="light yellow" />Yellow</span><span><i className="light green" />Green</span><span>Signals display {isBrowserSimulator ? 'simulated' : 'backend-confirmed'} controller state.</span></div>
             </article>
 
             <div className="side-column">

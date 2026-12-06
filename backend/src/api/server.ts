@@ -23,7 +23,7 @@ const directionSchema = z.enum(['NORTH', 'SOUTH', 'EAST', 'WEST'])
 
 export async function createServer(dbPath = process.env.DB_PATH ?? './data/interlock.db') {
   const server = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } })
-  const allowedOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173,https://iamsaadman.github.io')
+  const allowedOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean)

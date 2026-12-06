@@ -2,7 +2,7 @@ import { describe, expect, it, afterEach } from 'vitest'
 import { createServer } from '../src/api/server.js'
 
 describe('REST API', () => {
-  it('allows GitHub Pages preflight requests and rejects unconfigured origins', async () => {
+  it('allows the configured local preflight origin and rejects unconfigured origins', async () => {
     const previousOrigins = process.env.CORS_ORIGINS
     delete process.env.CORS_ORIGINS
     const server = await createServer(':memory:')
@@ -11,12 +11,12 @@ describe('REST API', () => {
         method: 'OPTIONS',
         url: '/api/telemetry/events',
         headers: {
-          origin: 'https://iamsaadman.github.io',
+          origin: 'http://localhost:5173',
           'access-control-request-method': 'POST',
           'access-control-request-headers': 'content-type',
         },
       })
-      expect(allowed.headers['access-control-allow-origin']).toBe('https://iamsaadman.github.io')
+      expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:5173')
 
       const rejected = await server.inject({
         method: 'OPTIONS',

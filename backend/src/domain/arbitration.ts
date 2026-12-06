@@ -1,11 +1,11 @@
-import type { AxisGroup, Direction, JunctionConfig, JunctionState, ManualOverride } from './types.js'
+import type { AxisGroup, Direction, JunctionState, ManualOverride } from './types.js'
 import { axisOf } from './transitions.js'
 
 export function suspendManual(state: JunctionState): ManualOverride | null {
   return state.manualOverride ? { ...state.manualOverride } : null
 }
 
-export function emergencyAxis(state: JunctionState, direction: Direction): AxisGroup {
+export function emergencyAxis(_state: JunctionState, direction: Direction): AxisGroup {
   return axisOf(direction)
 }
 

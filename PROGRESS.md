@@ -10,11 +10,11 @@
 - Documented the architecture, scoring/state machine, crash recovery, assumptions, implementation status, and AI/tool usage in `README.md`.
 - Added API request examples, a detailed endpoint-by-endpoint API reference, and an engine diagram.
 - Added a Windows double-click launcher that installs dependencies if needed, builds the production app, starts the API/UI server, waits for health, and opens the browser.
-- Added a GitHub Pages entry that loads the complete Render-hosted app, plus a Render Blueprint with a persistent SQLite disk and health check.
+- Added a browser-only Pages mode that reuses the deterministic domain engine, persists simulation state in browser local storage, and builds/publishes static files automatically from GitHub Actions.
 
 ## Verification
 
-- `npm test`: 21 tests passed across 4 test files, including GitHub Pages CORS preflight coverage.
+- `npm test`: 23 tests passed across 5 files, including browser simulator persistence, deduplication, and serialized event tests.
 - `npm run build`: backend TypeScript and frontend production build passed.
 - Production-mode smoke test: `/` and an SPA route returned the built UI; `/api/health` returned `ok`; unknown API routes returned JSON `404`.
 - `npm audit --omit=dev`: no high or critical production advisories remain; two moderate transitive `glob`/`minimatch` advisories remain.
@@ -24,4 +24,4 @@
 
 - Expand restart integration and property-style testing.
 - Add authentication/authorization, a production controller adapter, and shared locking before deployment or multi-instance operation.
-- Activate the Render Blueprint if it is not already connected. The hosted API is unauthenticated and remains an assessment/demo system; do not use it to control real machinery.
+- The GitHub Pages demo is browser-local and does not provide multi-device persistence, REST endpoints, or SQLite. Use the local launcher for the actual backend API.

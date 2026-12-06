@@ -1,5 +1,5 @@
-import type { AxisGroup, Direction, DomainInput, Effect, JunctionConfig, JunctionState, Signals, StepResult, TelemetryEvent } from './types.js'
-import { axisOf, oppositeAxis, signalsForPhase } from './transitions.js'
+import type { AxisGroup, DomainInput, Effect, JunctionConfig, JunctionState, Signals, StepResult, TelemetryEvent } from './types.js'
+import { axisOf, signalsForPhase } from './transitions.js'
 import { assertInvariants, isTransitionAllowed } from './invariants.js'
 import { chooseNextAxis } from './scoring.js'
 import { applyTelemetry } from './telemetry.js'

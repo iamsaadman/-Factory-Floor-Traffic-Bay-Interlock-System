@@ -7,9 +7,9 @@ This reference describes the current simulation API. The API has no authenticati
 | Environment | Base URL |
 |---|---|
 | Local development | `http://localhost:3001` |
-| Hosted API | The public Render service origin |
+| GitHub Pages demo | No HTTP API; browser-local simulation |
 
-The GitHub Pages project entry embeds the Render-hosted app, so the operator console calls its API on the same origin. For a separately hosted frontend build, set `VITE_API_BASE_URL` to the public Render origin and allow that frontend origin in `CORS_ORIGINS`.
+The REST endpoints documented below are available when running the Fastify backend locally. The GitHub Pages demo instead executes the deterministic domain engine in the browser and stores state in that browser's local storage; it does not make HTTP requests or provide a shared API. Operations are serialized within one tab; separate tabs do not coordinate timers or writes.
 
 JSON request bodies use `Content-Type: application/json`. Timestamps are Unix epoch milliseconds. The telemetry `timestamp` is retained as event metadata; scheduling wait time uses server receipt time.
 

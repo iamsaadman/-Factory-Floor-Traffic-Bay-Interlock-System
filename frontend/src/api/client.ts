@@ -1,4 +1,8 @@
 import type { Direction, JunctionState } from './types'
+import { ApiError } from './errors'
+import { createBrowserApi } from './browserStore'
+
+export { ApiError } from './errors'
 
 export type Mode = 'AUTOMATIC' | 'MANUAL' | 'EMERGENCY' | 'DEGRADED'
 export interface HistoryFilters {
@@ -11,11 +15,8 @@ export interface HistoryFilters {
   offset?: number
 }
 
-export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) { super(message); this.name = 'ApiError' }
-}
-
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
+export const isBrowserSimulator = import.meta.env.VITE_BROWSER_SIMULATOR === 'true'
 
 export function apiUrl(path: string): string {
   return `${apiBaseUrl}${path}`
@@ -28,7 +29,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
-export const api = {
+const networkApi = {
   junctions: () => request<Array<{ id: string; name: string; mode: string; phase: string }>>('/api/junctions'),
   state: (id: string) => request<JunctionState>(`/api/junctions/${id}`),
   telemetry: (id: string, payload: { event_id: string; vehicle_id: string; vehicle_type: string; direction: Direction; sequence_no: number; timestamp: number; type: 'VEHICLE_ARRIVED' | 'VEHICLE_CLEARED' }) =>
@@ -48,3 +49,12 @@ export const api = {
   },
   create: (payload: { id?: string; name: string }) => request<{ id: string }>('/api/junctions', { method: 'POST', body: JSON.stringify(payload) }),
 }
+
+const browserApi = createBrowserApi({
+  getItem: (key) => window.localStorage.getItem(key),
+  setItem: (key, value) => window.localStorage.setItem(key, value),
+  removeItem: (key) => window.localStorage.removeItem(key),
+})
+
+export const api: typeof networkApi = isBrowserSimulator ? browserApi : networkApi
+export const resetBrowserSimulation = () => browserApi.reset()

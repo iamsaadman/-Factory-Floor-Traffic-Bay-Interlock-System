@@ -1,4 +1,4 @@
-import type { JunctionState, AxisGroup } from './types.js'
+import type { JunctionState } from './types.js'
 import { signalsForPhase, TRANSITION_TABLE } from './transitions.js'
 
 export class InvariantViolation extends Error {}

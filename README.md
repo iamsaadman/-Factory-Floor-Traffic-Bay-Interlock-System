@@ -18,13 +18,11 @@ npm run build
 
 The production server can also be started manually with `npm start` after `npm run build`. The same-origin API reference is in [`docs/API.md`](docs/API.md).
 
-## Hosted deployment (GitHub Pages + Render)
+## GitHub Pages deployment
 
-The GitHub Pages entry at the project URL embeds the complete app served by Render. Render runs the React frontend, Fastify API, and SQLite database together, so the operator console uses a same-origin API and live event stream. The checked-in [`render.yaml`](render.yaml) configures the web service and persistent disk. After the Render Blueprint is active, commits to `main` deploy automatically; no local npm commands are required.
+The public GitHub Pages build runs the operator console as a browser-only simulator. GitHub Actions builds the frontend, reuses the deterministic domain engine, and publishes the generated static files to the repository root, which the existing Pages configuration serves. No Render service, external backend host, or local npm command is needed to open the deployed page.
 
-The GitHub Pages entry is [`index.html`](index.html). If the Render service is assigned a different public URL, update its `src` to that URL. If the project has not yet been connected to Render, create a Blueprint from this repository and apply `render.yaml`; wait for `https://factory-floor-interlock.onrender.com/api/health` to return `{"status":"ok"}`. Then visit <https://iamsaadman.github.io/-Factory-Floor-Traffic-Bay-Interlock-System/> to use the full app.
-
-The API is unauthenticated and is intended only for this assessment/demo; do not expose it to sensitive or safety-critical traffic.
+Visit <https://iamsaadman.github.io/-Factory-Floor-Traffic-Bay-Interlock-System/>. Simulation state, audit history, and junctions are saved in that browser's local storage; they are not shared across browsers or devices. Operations are serialized within a tab, but separate tabs do not coordinate timers or writes. The public static page does not expose REST endpoints or SQLite. To run the actual Fastify API and SQLite backend locally, double-click [`Start-Interlock.bat`](./Start-Interlock.bat).
 
 Environment variables (optional):
 
@@ -33,7 +31,7 @@ Environment variables (optional):
 | `PORT` | `3001` | Backend listen port |
 | `DB_PATH` | `./data/interlock.db` | SQLite database file; use a persistent volume path when deployed |
 | `LOG_LEVEL` | `info` | Fastify log level |
-| `CORS_ORIGINS` | `http://localhost:5173,https://iamsaadman.github.io` | Comma-separated allowed browser origins |
+| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed browser origins for the local API |
 
 ## Project Structure
 
@@ -168,7 +166,7 @@ Typical crash points are handled conservatively:
 - **Manual conflict policy:** The actor provides ordering, and the domain accepts or rejects each command based on the live phase/mode. There is no user identity, authorization, command coalescing, or operator-priority model.
 - **Audit filters:** The history API and console support event type, direction, mode, date range, and pagination.
 - **Stress test:** The console sends four unique telemetry/command requests plus a duplicate event concurrently. A manual request can be rejected by the current safety mode; individual response status and reason are shown rather than treating that rejection as a transport failure.
-- **Deployment:** GitHub Actions deploys the frontend to Pages and the Render Blueprint provisions the API and SQLite disk. The Render service and GitHub Pages Actions source must be activated in the account. There is no authentication/authorization, production controller adapter, MQTT transport, or multi-process locking. This implementation is for assessment/demo use only.
+- **Deployment:** GitHub Pages runs a browser-local simulator using local storage; it does not host Fastify or SQLite. The Windows launcher runs the real single-process backend locally. There is no authentication/authorization, production controller adapter, MQTT transport, or multi-process locking. This implementation is for assessment/demo use only.
 
 ## 5. Implementation Status and Next Steps
 

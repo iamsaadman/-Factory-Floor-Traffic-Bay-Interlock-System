@@ -17,7 +17,7 @@ export function oppositeAxis(axis: AxisGroup): AxisGroup {
   return axis === 'NS' ? 'EW' : 'NS'
 }
 
-export function signalsForPhase(phase: Phase, axis: AxisGroup = 'NS'): Signals {
+export function signalsForPhase(phase: Phase): Signals {
   const red: SignalColor = 'RED'
   const green: SignalColor = 'GREEN'
   const yellow: SignalColor = 'YELLOW'

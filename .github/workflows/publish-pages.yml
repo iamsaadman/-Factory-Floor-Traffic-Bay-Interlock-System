@@ -1,0 +1,52 @@
+name: Publish browser simulator to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: pages-static-site
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build browser-only app
+        run: npm run build -w frontend
+        env:
+          VITE_BROWSER_SIMULATOR: 'true'
+          VITE_BASE_PATH: /-Factory-Floor-Traffic-Bay-Interlock-System/
+      - name: Publish built files to the Pages source root
+        run: node scripts/publish-pages.mjs
+      - name: Commit generated site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f index.html favicon.svg icons.svg assets/index-*.js assets/index-*.css
+          if git diff --cached --quiet; then
+            echo "Generated site is already up to date."
+          else
+            git commit -m "Publish browser simulator site"
+            git push origin HEAD:main
+          fi
+      - name: Request GitHub Pages rebuild
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"

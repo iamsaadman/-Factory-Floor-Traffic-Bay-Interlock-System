@@ -1,4 +1,4 @@
-import type { AxisGroup, JunctionConfig, JunctionState, VehicleType } from './types.js'
+import type { AxisGroup, JunctionConfig, JunctionState } from './types.js'
 import { VEHICLE_PRIORITY } from './types.js'
 import { axisOf } from './transitions.js'
 
