@@ -8,7 +8,7 @@
 - Improved the React operator console with an onboarding tour, live state, controller simulation controls, emergency controls, history filters, actionable errors, and a concurrent request test.
 - Added regression coverage for scheduler/domain edge cases and concurrent telemetry submissions.
 - Documented the architecture, scoring/state machine, crash recovery, assumptions, implementation status, and AI/tool usage in `README.md`.
-- Added API request examples, a detailed endpoint-by-endpoint API reference, an engine diagram, and a Node 20 CI workflow.
+- Added API request examples, a detailed endpoint-by-endpoint API reference, and an engine diagram.
 - Added a Render Blueprint for a single-instance production service, built UI/API hosting, health checks, automatic deploys, and persistent SQLite storage.
 
 ## Verification

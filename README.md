@@ -1,6 +1,5 @@
 # Factory Floor Traffic & Bay Interlock System
 
-[![CI](https://github.com/iamsaadman/-Factory-Floor-Traffic-Bay-Interlock-System/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iamsaadman/-Factory-Floor-Traffic-Bay-Interlock-System/actions/workflows/ci.yml)
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/iamsaadman/-Factory-Floor-Traffic-Bay-Interlock-System)
 
 A simulation of an industrial junction controller for forklifts, employee vehicles, delivery trucks, and emergency vehicles. It demonstrates event-driven scheduling, safety invariants, persistence, controller acknowledgements, and an operator console. This is an assessment/demo system: it is **not certified or suitable for controlling real machinery or safety-critical traffic**.
@@ -64,7 +63,7 @@ Environment variables (optional):
 | Backend/API | Node.js 20+, TypeScript, Fastify 5, Zod 4 |
 | Persistence | SQLite via `better-sqlite3`, WAL, transactional repositories |
 | Live updates | REST plus Server-Sent Events, with frontend polling |
-| Tests and CI | Vitest, GitHub Actions |
+| Tests | Vitest unit, API, and persistence suites |
 | Deployment | One Render Node web service, built frontend served by Fastify, persistent disk for SQLite |
 
 ## 1. Architecture and Concurrency Strategy
