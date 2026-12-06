@@ -1,5 +1,8 @@
 import Fastify, { type FastifyReply } from 'fastify'
 import cors from '@fastify/cors'
+import fastifyStatic from '@fastify/static'
+import { createReadStream, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { z } from 'zod'
 import { openDatabase } from '../persistence/db.js'
 import { JunctionRepo } from '../persistence/junctionRepo.js'
@@ -182,6 +185,18 @@ export async function createServer(dbPath = process.env.DB_PATH ?? './data/inter
     }, 100)
     reply.raw.on('close', () => { clearInterval(heartbeat); clearInterval(poll) })
   })
+
+  const frontendRoot = resolve(process.cwd(), '../frontend/dist')
+  if (existsSync(resolve(frontendRoot, 'index.html'))) {
+    await server.register(fastifyStatic, { root: frontendRoot })
+    server.setNotFoundHandler((request, reply) => {
+      if (request.url.startsWith('/api/')) return envelope(reply, 404, 'NOT_FOUND', 'API route not found')
+      if (request.method === 'GET' && request.headers.accept?.includes('text/html')) {
+        return reply.type('text/html').send(createReadStream(resolve(frontendRoot, 'index.html')))
+      }
+      return envelope(reply, 404, 'NOT_FOUND', 'Resource not found')
+    })
+  }
 
   server.addHook('onClose', async () => { timers.clearAll(); db.close() })
   return server

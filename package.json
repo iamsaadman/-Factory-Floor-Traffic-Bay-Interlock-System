@@ -16,7 +16,14 @@
     "start": "npm run start -w backend"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "light-my-request": "6.5.0"
+  },
+  "overrides": {
+    "light-my-request": "$light-my-request",
+    "@fastify/static": {
+      "glob": "14.0.6"
+    }
   },
   "dependencies": {
     "cookie": "^0.7.2"

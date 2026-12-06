@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: factory-floor-interlock
+    runtime: node
+    plan: 0.5c-512mb
+    branch: main
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    disk:
+      name: interlock-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_PATH
+        value: /var/data/interlock.db
+      - key: LOG_LEVEL
+        value: info

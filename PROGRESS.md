@@ -8,16 +8,19 @@
 - Improved the React operator console with an onboarding tour, live state, controller simulation controls, emergency controls, history filters, actionable errors, and a concurrent request test.
 - Added regression coverage for scheduler/domain edge cases and concurrent telemetry submissions.
 - Documented the architecture, scoring/state machine, crash recovery, assumptions, implementation status, and AI/tool usage in `README.md`.
-- Added API request examples, an engine diagram, and a Node 20 CI workflow.
+- Added API request examples, a detailed endpoint-by-endpoint API reference, an engine diagram, and a Node 20 CI workflow.
+- Added a Render Blueprint for a single-instance production service, built UI/API hosting, health checks, automatic deploys, and persistent SQLite storage.
 
 ## Verification
 
 - `npm test`: 20 tests passed across 4 test files.
 - `npm run build`: backend TypeScript and frontend production build passed.
+- Production-mode smoke test: `/` and an SPA route returned the built UI; `/api/health` returned `ok`; unknown API routes returned JSON `404`.
+- `npm audit --omit=dev`: no high or critical production advisories remain; two moderate transitive `glob`/`minimatch` advisories remain.
 - `git diff --check` reports trailing whitespace in `backend/src/api/schemas.ts`; that file's whitespace-only change pre-dated this work and was left untouched.
 
 ## Remaining Work
 
 - Expand restart integration and property-style testing.
 - Add authentication/authorization, a production controller adapter, and shared locking before deployment or multi-instance operation.
-- The implementation was published to `origin/main` in commits `af65e3f` (backend safety/concurrency) and `4325993` (console, CI, and documentation).
+- Create the Render Blueprint from the user's Render account to receive the live deployment URL; this repository cannot create billable hosting resources without account access and explicit confirmation.

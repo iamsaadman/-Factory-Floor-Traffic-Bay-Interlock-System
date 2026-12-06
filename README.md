@@ -1,6 +1,7 @@
 # Factory Floor Traffic & Bay Interlock System
 
 [![CI](https://github.com/iamsaadman/-Factory-Floor-Traffic-Bay-Interlock-System/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iamsaadman/-Factory-Floor-Traffic-Bay-Interlock-System/actions/workflows/ci.yml)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/iamsaadman/-Factory-Floor-Traffic-Bay-Interlock-System)
 
 A simulation of an industrial junction controller for forklifts, employee vehicles, delivery trucks, and emergency vehicles. It demonstrates event-driven scheduling, safety invariants, persistence, controller acknowledgements, and an operator console. This is an assessment/demo system: it is **not certified or suitable for controlling real machinery or safety-critical traffic**.
 
@@ -24,12 +25,22 @@ npm test
 npm run build
 ```
 
+For a production-style local run, build once and start the single backend process; it serves both the built frontend and API:
+
+```powershell
+npm ci
+npm run build
+npm start
+```
+
+The Render Blueprint and deployment steps are in [`docs/deployment.md`](docs/deployment.md). The same-origin API reference is in [`docs/API.md`](docs/API.md).
+
 Environment variables (optional):
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `3001` | Backend listen port |
-| `DB_PATH` | `./data/interlock.db` | SQLite database file; `:memory:` can be used in tests |
+| `DB_PATH` | `./data/interlock.db` | SQLite database file; use a persistent volume path when deployed |
 | `LOG_LEVEL` | `info` | Fastify log level |
 
 ## Project Structure
@@ -43,7 +54,18 @@ Environment variables (optional):
 | `backend/src/controller` | Controller adapter interface and simulator |
 | `backend/tests` | Domain, API, and persistence tests |
 | `frontend/src` | React operator console, API client, and live query state |
-| `docs` | REST Client examples, Postman collection, and engine diagram |
+| `docs` | API reference, deployment steps, REST Client examples, Postman collection, and engine diagram |
+
+## Full-Stack Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, TypeScript, Vite 5, TanStack Query, CSS |
+| Backend/API | Node.js 20+, TypeScript, Fastify 5, Zod 4 |
+| Persistence | SQLite via `better-sqlite3`, WAL, transactional repositories |
+| Live updates | REST plus Server-Sent Events, with frontend polling |
+| Tests and CI | Vitest, GitHub Actions |
+| Deployment | One Render Node web service, built frontend served by Fastify, persistent disk for SQLite |
 
 ## 1. Architecture and Concurrency Strategy
 
@@ -186,7 +208,7 @@ GitHub Copilot (AI assistant in VS Code using Copilot SDK) was used to assist wi
 
 ## API Reference
 
-The API collection and request examples are in [`docs/postman_collection.json`](docs/postman_collection.json) and [`docs/api.http`](docs/api.http).
+The detailed [HTTP API reference](docs/API.md), [Postman collection](docs/postman_collection.json), and [REST Client examples](docs/api.http) are available in `docs`.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
