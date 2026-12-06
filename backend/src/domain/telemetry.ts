@@ -15,6 +15,9 @@ export function applyTelemetry(state: JunctionState, event: TelemetryEvent, now:
     }
   }
   if (event.type === 'VEHICLE_CLEARED') {
+    if (lastSequence !== undefined && event.sequenceNo <= lastSequence) {
+      return { state, outcome: { type: 'OUT_OF_ORDER_IGNORED', reason: 'stale_sequence' } }
+    }
     if (state.vehicles[event.vehicleId]) {
       const vehicles = { ...state.vehicles }
       delete vehicles[event.vehicleId]

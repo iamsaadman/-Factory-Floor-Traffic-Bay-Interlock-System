@@ -166,7 +166,13 @@ export async function createServer(dbPath = process.env.DB_PATH ?? './data/inter
     reply.raw.setHeader('Content-Type', 'text/event-stream')
     reply.raw.setHeader('Cache-Control', 'no-cache')
     reply.raw.setHeader('Connection', 'keep-alive')
-    const send = () => reply.raw.write(`data: ${JSON.stringify(actor.getState())}\n\n`)
+    const snapshot = () => {
+      const state = actor.getState()
+      const queues = { NORTH: 0, SOUTH: 0, EAST: 0, WEST: 0 }
+      for (const vehicle of Object.values(state.vehicles)) queues[vehicle.direction] += 1
+      return { ...state, queues, serverTime: Date.now() }
+    }
+    const send = () => reply.raw.write(`data: ${JSON.stringify(snapshot())}\n\n`)
     send()
     const heartbeat = setInterval(() => reply.raw.write(': heartbeat\n\n'), 15000)
     let previous = JSON.stringify(actor.getState())

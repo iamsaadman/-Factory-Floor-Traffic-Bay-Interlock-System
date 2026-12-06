@@ -1,6 +1,6 @@
 import type { AxisGroup, Direction, DomainInput, Effect, JunctionConfig, JunctionState, Signals, StepResult, TelemetryEvent } from './types.js'
 import { axisOf, oppositeAxis, signalsForPhase } from './transitions.js'
-import { assertInvariants } from './invariants.js'
+import { assertInvariants, isTransitionAllowed } from './invariants.js'
 import { chooseNextAxis } from './scoring.js'
 import { applyTelemetry } from './telemetry.js'
 import { restoreManualAfterEmergency, suspendManual } from './arbitration.js'
@@ -88,11 +88,25 @@ function telemetryInput(input: DomainInput): TelemetryEvent | null {
   return input as unknown as TelemetryEvent
 }
 
-export function step(state: JunctionState, input: DomainInput, now: number, config: JunctionConfig): StepResult {
+function stepInternal(state: JunctionState, input: DomainInput, now: number, config: JunctionConfig): StepResult {
   if (input.type === 'CONTROLLER_ACK') {
+    if (!state.pendingCommand || state.pendingCommand.commandId !== input.commandId) {
+      return {
+        state,
+        effects: [{
+          type: 'WRITE_AUDIT',
+          junctionId: state.junctionId,
+          eventType: 'STALE_CONTROLLER_RESPONSE',
+          direction: null,
+          mode: state.mode,
+          phase: state.phase,
+          payload: { commandId: input.commandId, result: input.result },
+          version: state.version,
+        }],
+        outcome: { type: 'IGNORED', reason: 'stale command id' },
+      }
+    }
     if (input.result !== 'ACK') return degrade(state, now, input.result === 'NACK' ? 'CONTROLLER_NACK' : 'CONTROLLER_OFFLINE')
-    if (!state.pendingCommand) return { state, effects: [{ type: 'WRITE_AUDIT', junctionId: state.junctionId, eventType: 'STALE_ACK', direction: null, mode: state.mode, phase: state.phase, payload: { commandId: input.commandId }, version: state.version }], outcome: { type: 'IGNORED', reason: 'unknown command id' } }
-    if (state.pendingCommand.commandId !== input.commandId) return { state, effects: [{ type: 'WRITE_AUDIT', junctionId: state.junctionId, eventType: 'STALE_ACK', direction: null, mode: state.mode, phase: state.phase, payload: { commandId: input.commandId }, version: state.version }], outcome: { type: 'IGNORED', reason: 'stale command id' } }
     const next: JunctionState = { ...state, actualSignals: { ...state.desiredSignals }, pendingCommand: null, controllerStatus: 'ONLINE', version: state.version + 1, lastTransitionAt: now }
     if (state.degradedReason === 'RESTART_RECOVERY') {
       const changed = withCommand({ ...next, mode: 'AUTOMATIC', degradedReason: null, phase: 'ALL_RED' }, now, config, allRed(), 'ALL_RED', now + config.allRedMs)
@@ -115,14 +129,42 @@ export function step(state: JunctionState, input: DomainInput, now: number, conf
 
   if (input.type === 'TICK') {
     if (state.pendingCommand && now >= state.pendingCommand.deadline) return degrade(state, now, 'ACKNOWLEDGEMENT_TIMEOUT')
-    if (state.manualOverride && now >= state.manualOverride.expiresAt) {
-      const next: JunctionState = { ...state, mode: 'AUTOMATIC', manualOverride: null, phase: 'ALL_RED', desiredSignals: allRed(), phaseStartedAt: now, phaseDeadlineAt: now + config.allRedMs, pendingNextAxis: null, version: state.version + 1, lastTransitionAt: now }
-      const result = withCommand(next, now, config, allRed(), 'ALL_RED', now + config.allRedMs)
-      assertInvariants(result.state)
-      return { ...result, outcome: { type: 'ACCEPTED', stateChanged: true } }
+    if (state.mode !== 'DEGRADED' && state.manualOverride && now >= state.manualOverride.expiresAt) {
+      const next: JunctionState = {
+        ...state,
+        mode: 'AUTOMATIC',
+        manualOverride: null,
+        pendingNextAxis: null,
+        version: state.version + 1,
+        lastTransitionAt: now,
+      }
+      if (state.phase === 'GREEN_NS' || state.phase === 'GREEN_EW') {
+        const yellow = state.phase === 'GREEN_NS' ? 'YELLOW_NS' : 'YELLOW_EW'
+        const result = withCommand(next, now, config, signalsForPhase(yellow), yellow, now + config.yellowMs)
+        assertInvariants(result.state)
+        return { ...result, outcome: { type: 'ACCEPTED', stateChanged: true } }
+      }
+      assertInvariants(next)
+      return { state: next, effects: [], outcome: { type: 'ACCEPTED', stateChanged: true } }
     }
     if (state.mode === 'EMERGENCY') {
       const emergencyVehicles = Object.values(state.vehicles).filter((vehicle) => vehicle.vehicleType === 'EMERGENCY')
+      const currentGreenAxis = state.phase === 'GREEN_NS' ? 'NS' : state.phase === 'GREEN_EW' ? 'EW' : null
+      const otherAxisEmergencyWaiting = currentGreenAxis !== null && emergencyVehicles.some((vehicle) => axisOf(vehicle.direction) !== currentGreenAxis)
+      const elapsedGreen = now - state.phaseStartedAt
+      if (otherAxisEmergencyWaiting && elapsedGreen < config.minimumGreenMs) {
+        return {
+          state,
+          effects: [{ type: 'SCHEDULE_TICK', junctionId: state.junctionId, deadline: state.phaseStartedAt + config.minimumGreenMs }],
+          outcome: { type: 'IGNORED', reason: 'minimum emergency green not reached' },
+        }
+      }
+      if (otherAxisEmergencyWaiting && currentGreenAxis && elapsedGreen >= config.minimumGreenMs) {
+        const yellow = currentGreenAxis === 'NS' ? 'YELLOW_NS' : 'YELLOW_EW'
+        const result = withCommand(state, now, config, signalsForPhase(yellow), yellow, now + config.yellowMs)
+        assertInvariants(result.state)
+        return { ...result, outcome: { type: 'ACCEPTED', stateChanged: true } }
+      }
       if (emergencyVehicles.length === 0) {
         const elapsed = now - state.phaseStartedAt
         if (elapsed >= config.minimumGreenMs) {
@@ -137,6 +179,30 @@ export function step(state: JunctionState, input: DomainInput, now: number, conf
       return { state, effects: [{ type: 'SCHEDULE_TICK', junctionId: state.junctionId, deadline: now + 1000 }], outcome: { type: 'IGNORED', reason: 'degraded' } }
     }
     if (now < state.phaseDeadlineAt) return { state, effects: [], outcome: { type: 'IGNORED', reason: 'deadline not reached' } }
+    if (state.mode === 'AUTOMATIC'
+      && (state.phase === 'GREEN_NS' || state.phase === 'GREEN_EW')
+      && now - state.phaseStartedAt >= config.maximumGreenMs) {
+      const decision = chooseNextAxis(state, now, config)
+      if (decision.axis === state.activeAxis) {
+        const next: JunctionState = {
+          ...state,
+          phaseStartedAt: now,
+          phaseDeadlineAt: now + config.maximumGreenMs,
+          version: state.version + 1,
+          lastTransitionAt: now,
+        }
+        const result: StepResult = {
+          state: next,
+          effects: [
+            { type: 'WRITE_AUDIT', junctionId: state.junctionId, eventType: 'GREEN_EXTENDED', direction: null, mode: next.mode, phase: next.phase, payload: { axis: decision.axis, reason: decision.reason, scores: decision.scores }, version: next.version },
+            { type: 'SCHEDULE_TICK', junctionId: state.junctionId, deadline: next.phaseDeadlineAt },
+          ],
+          outcome: { type: 'ACCEPTED', stateChanged: true },
+        }
+        assertInvariants(result.state)
+        return result
+      }
+    }
     if (state.phase === 'GREEN_NS') {
       const next = withCommand(state, now, config, signalsForPhase('YELLOW_NS'), 'YELLOW_NS', now + config.yellowMs)
       assertInvariants(next.state)
@@ -200,18 +266,34 @@ export function step(state: JunctionState, input: DomainInput, now: number, conf
       assertInvariants(result.state)
       return { ...result, outcome: { type: 'ACCEPTED', stateChanged: true } }
     }
+    assertInvariants(next)
+    return { state: next, effects: [], outcome: { type: 'ACCEPTED', stateChanged: true } }
   }
 
   if (input.type === 'VEHICLE_ARRIVED' || input.type === 'VEHICLE_CLEARED') {
     const telemetry = applyTelemetry(state, telemetryInput(input) as TelemetryEvent, now)
     let next = telemetry.state
-    if (telemetry.outcome.type === 'ACCEPTED' && input.type === 'VEHICLE_ARRIVED' && input.vehicleType === 'EMERGENCY') {
-      const axis = axisOf(input.direction)
+    if (state.mode !== 'DEGRADED' && telemetry.outcome.type === 'ACCEPTED' && input.type === 'VEHICLE_ARRIVED' && input.vehicleType === 'EMERGENCY') {
       if (state.mode === 'MANUAL') next = { ...next, suspendedManualOverride: suspendManual(state) }
-      next = { ...next, mode: 'EMERGENCY', emergency: { direction: input.direction, vehicleIds: Object.values(next.vehicles).filter((vehicle) => vehicle.vehicleType === 'EMERGENCY').map((vehicle) => vehicle.vehicleId), suspendedManual: state.manualOverride ? { ...state.manualOverride } : null, startedAt: now }, manualOverride: null, pendingNextAxis: axis, version: next.version + 1 }
-      if (next.phase === `GREEN_${axis}` as JunctionState['phase']) {
+      const activeEmergency = state.mode === 'EMERGENCY' ? state.emergency : null
+      const emergencyDirection = activeEmergency?.direction ?? input.direction
+      const emergencyAxis = axisOf(emergencyDirection)
+      next = {
+        ...next,
+        mode: 'EMERGENCY',
+        emergency: {
+          direction: emergencyDirection,
+          vehicleIds: Object.values(next.vehicles).filter((vehicle) => vehicle.vehicleType === 'EMERGENCY').map((vehicle) => vehicle.vehicleId),
+          suspendedManual: state.manualOverride ? { ...state.manualOverride } : state.suspendedManualOverride,
+          startedAt: activeEmergency?.startedAt ?? now,
+        },
+        manualOverride: null,
+        pendingNextAxis: emergencyAxis,
+        version: next.version + 1,
+      }
+      if (next.phase === `GREEN_${emergencyAxis}` as JunctionState['phase']) {
         const deadline = now + Math.max(config.minimumGreenMs, config.maximumGreenMs)
-        const result = withCommand(next, now, config, signalsForPhase(`GREEN_${axis}` as 'GREEN_NS' | 'GREEN_EW'), `GREEN_${axis}` as 'GREEN_NS' | 'GREEN_EW', deadline)
+        const result = withCommand(next, now, config, signalsForPhase(`GREEN_${emergencyAxis}` as 'GREEN_NS' | 'GREEN_EW'), `GREEN_${emergencyAxis}` as 'GREEN_NS' | 'GREEN_EW', deadline)
         assertInvariants(result.state)
         return { ...result, outcome: { type: 'ACCEPTED', stateChanged: true } }
       }
@@ -222,16 +304,24 @@ export function step(state: JunctionState, input: DomainInput, now: number, conf
         return { ...result, outcome: { type: 'ACCEPTED', stateChanged: true } }
       }
       if (next.phase === 'YELLOW_NS' || next.phase === 'YELLOW_EW' || next.phase === 'ALL_RED') {
-        if (next.phase === 'ALL_RED') {
-          const phase = axis === 'NS' ? 'GREEN_NS' : 'GREEN_EW'
-          const result = withCommand(next, now, config, signalsForPhase(phase), phase, now + config.maximumGreenMs)
-          assertInvariants(result.state)
-          return { ...result, outcome: { type: 'ACCEPTED', stateChanged: true } }
-        }
+        assertInvariants(next)
+        return { state: next, effects: [], outcome: { type: 'ACCEPTED', stateChanged: true } }
       }
     }
     if (telemetry.outcome.type === 'ACCEPTED' && input.type === 'VEHICLE_CLEARED') {
       const remainingEmergencies = Object.values(next.vehicles).filter((vehicle) => vehicle.vehicleType === 'EMERGENCY')
+      if (next.mode === 'EMERGENCY' && next.emergency) {
+        const activeDirectionStillWaiting = remainingEmergencies.some((vehicle) => vehicle.direction === next.emergency?.direction)
+        const nextEmergency = [...remainingEmergencies].sort((a, b) => a.arrivedAt - b.arrivedAt)[0]
+        next = {
+          ...next,
+          emergency: {
+            ...next.emergency,
+            direction: activeDirectionStillWaiting ? next.emergency.direction : nextEmergency?.direction ?? next.emergency.direction,
+            vehicleIds: remainingEmergencies.map((vehicle) => vehicle.vehicleId),
+          },
+        }
+      }
       if (next.mode === 'EMERGENCY' && remainingEmergencies.length === 0) {
         const elapsed = now - (next.phaseStartedAt ?? now)
         if (elapsed >= config.minimumGreenMs) {
@@ -242,10 +332,34 @@ export function step(state: JunctionState, input: DomainInput, now: number, conf
         }
       }
     }
-    const changed = next.version !== state.version
+    const changed = next.version !== state.version || telemetry.outcome.type === 'ACCEPTED'
+    if (telemetry.outcome.type === 'ACCEPTED' && next.version === state.version) {
+      next = { ...next, version: state.version + 1 }
+    }
     assertInvariants(next)
-    return { state: next, effects: [], outcome: telemetry.outcome.type === 'OUT_OF_ORDER_IGNORED' ? { type: 'IGNORED', reason: telemetry.outcome.reason } : { type: 'ACCEPTED', stateChanged: changed } }
+    const effects: Effect[] = telemetry.outcome.type === 'OUT_OF_ORDER_IGNORED'
+      ? [{
+          type: 'WRITE_AUDIT',
+          junctionId: state.junctionId,
+          eventType: 'OUT_OF_ORDER_IGNORED',
+          direction: input.direction,
+          mode: state.mode,
+          phase: state.phase,
+          payload: { vehicleId: input.vehicleId, sequenceNo: input.sequenceNo, reason: telemetry.outcome.reason },
+          version: state.version,
+        }]
+      : []
+    return { state: next, effects, outcome: telemetry.outcome.type === 'OUT_OF_ORDER_IGNORED' ? { type: 'IGNORED', reason: telemetry.outcome.reason } : { type: 'ACCEPTED', stateChanged: changed } }
   }
 
   return { state, effects: [], outcome: { type: 'IGNORED', reason: 'unsupported input' } }
+}
+
+export function step(state: JunctionState, input: DomainInput, now: number, config: JunctionConfig): StepResult {
+  const result = stepInternal(state, input, now, config)
+  assertInvariants(result.state)
+  if (state.phase !== result.state.phase && !isTransitionAllowed(state.phase, result.state.phase)) {
+    throw new Error(`Illegal phase transition: ${state.phase} -> ${result.state.phase}`)
+  }
+  return result
 }
