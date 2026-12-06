@@ -1,29 +1,98 @@
-### Health
-GET http://localhost:3001/api/health
+@base = http://localhost:3001
+@junctionId = junction-a
 
-### Create Junction
-POST http://localhost:3001/api/junctions
+### Health
+GET {{base}}/api/health
+
+### List junctions
+GET {{base}}/api/junctions
+
+### Create Junction B
+POST {{base}}/api/junctions
 Content-Type: application/json
 
 {"id":"junction-b","name":"Junction B"}
 
-### Junction state
-GET http://localhost:3001/api/junctions/junction-a
+### Read full junction state
+GET {{base}}/api/junctions/{{junctionId}}
 
-### Arrive Truck North
-POST http://localhost:3001/api/telemetry/events
+### Stream junction state (Server-Sent Events)
+GET {{base}}/api/junctions/{{junctionId}}/stream
+Accept: text/event-stream
+
+### Vehicle arrival
+POST {{base}}/api/telemetry/events
 Content-Type: application/json
 
-{"event_id":"truck-1","junction_id":"junction-a","vehicle_id":"truck-1","vehicle_type":"TRUCK","direction":"NORTH","sequence_no":1,"timestamp":0,"type":"VEHICLE_ARRIVED"}
+{"event_id":"truck-1-arrive","junction_id":"{{junctionId}}","vehicle_id":"truck-1","vehicle_type":"TRUCK","direction":"NORTH","sequence_no":1,"timestamp":0,"type":"VEHICLE_ARRIVED"}
 
-### Emergency East
-POST http://localhost:3001/api/telemetry/events
+### Vehicle clear (use a higher sequence number)
+POST {{base}}/api/telemetry/events
 Content-Type: application/json
 
-{"event_id":"emergency-1","junction_id":"junction-a","vehicle_id":"emergency-1","vehicle_type":"EMERGENCY","direction":"EAST","sequence_no":1,"timestamp":0,"type":"VEHICLE_ARRIVED"}
+{"event_id":"truck-1-clear","junction_id":"{{junctionId}}","vehicle_id":"truck-1","vehicle_type":"TRUCK","direction":"NORTH","sequence_no":2,"timestamp":0,"type":"VEHICLE_CLEARED"}
 
-### Manual Request South
-POST http://localhost:3001/api/junctions/junction-a/commands
+### Request manual green
+POST {{base}}/api/junctions/{{junctionId}}/commands
 Content-Type: application/json
 
 {"type":"MANUAL_GREEN_REQUEST","direction":"SOUTH","duration":60}
+
+### Return to automatic
+POST {{base}}/api/junctions/{{junctionId}}/commands
+Content-Type: application/json
+
+{"type":"RETURN_TO_AUTOMATIC"}
+
+### Acknowledge the current pending command (replace the ID with the current state value)
+POST {{base}}/api/controller/ack
+Content-Type: application/json
+
+{"junctionId":"{{junctionId}}","commandId":"junction-a-1-recovery","result":"ACK"}
+
+### Simulate a delayed controller response
+POST {{base}}/api/controller/ack
+Content-Type: application/json
+
+{"junctionId":"{{junctionId}}","commandId":"junction-a-1-recovery","result":"ACK","delayMs":1000}
+
+### Configure simulated controller behavior
+POST {{base}}/api/controller/behaviour
+Content-Type: application/json
+
+{"junctionId":"{{junctionId}}","behaviour":"DELAYED","delayMs":1000}
+
+### Query audit history with filters and pagination
+GET {{base}}/api/junctions/{{junctionId}}/history?eventType=PHASE_TRANSITION&direction=NORTH&mode=AUTOMATIC&limit=10&offset=0
+
+### Five-request stress sequence
+### Run these requests close together; the Operator Console button sends the same scenario concurrently.
+### 1. Truck arrival on NORTH
+POST {{base}}/api/telemetry/events
+Content-Type: application/json
+
+{"event_id":"stress-truck-1","junction_id":"{{junctionId}}","vehicle_id":"stress-truck-1","vehicle_type":"TRUCK","direction":"NORTH","sequence_no":1,"timestamp":0,"type":"VEHICLE_ARRIVED"}
+
+### 2. Emergency arrival on EAST
+POST {{base}}/api/telemetry/events
+Content-Type: application/json
+
+{"event_id":"stress-emergency-1","junction_id":"{{junctionId}}","vehicle_id":"stress-emergency-1","vehicle_type":"EMERGENCY","direction":"EAST","sequence_no":1,"timestamp":0,"type":"VEHICLE_ARRIVED"}
+
+### 3. Manual green request on SOUTH
+POST {{base}}/api/junctions/{{junctionId}}/commands
+Content-Type: application/json
+
+{"type":"MANUAL_GREEN_REQUEST","direction":"SOUTH","duration":60}
+
+### 4. Forklift arrival on WEST
+POST {{base}}/api/telemetry/events
+Content-Type: application/json
+
+{"event_id":"stress-forklift-1","junction_id":"{{junctionId}}","vehicle_id":"stress-forklift-1","vehicle_type":"FORKLIFT","direction":"WEST","sequence_no":1,"timestamp":0,"type":"VEHICLE_ARRIVED"}
+
+### 5. Duplicate the truck event ID (expected duplicate response)
+POST {{base}}/api/telemetry/events
+Content-Type: application/json
+
+{"event_id":"stress-truck-1","junction_id":"{{junctionId}}","vehicle_id":"stress-truck-1","vehicle_type":"TRUCK","direction":"NORTH","sequence_no":1,"timestamp":0,"type":"VEHICLE_ARRIVED"}
