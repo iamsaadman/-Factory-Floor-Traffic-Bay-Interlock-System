@@ -20,21 +20,11 @@ The production server can also be started manually with `npm start` after `npm r
 
 ## Hosted deployment (GitHub Pages + Render)
 
-The GitHub Pages URL serves the React frontend; Render runs the Fastify API and persistent SQLite database. GitHub Actions builds and publishes the frontend on each push to `main`. You do not need to run npm commands locally to deploy. GitHub Pages cannot run the API itself.
+The GitHub Pages entry at the project URL embeds the complete app served by Render. Render runs the React frontend, Fastify API, and SQLite database together, so the operator console uses a same-origin API and live event stream. The checked-in [`render.yaml`](render.yaml) configures the web service and persistent disk. After the Render Blueprint is active, commits to `main` deploy automatically; no local npm commands are required.
 
-### 1. Deploy the API on Render
+The GitHub Pages entry is [`index.html`](index.html). If the Render service is assigned a different public URL, update its `src` to that URL. If the project has not yet been connected to Render, create a Blueprint from this repository and apply `render.yaml`; wait for `https://factory-floor-interlock.onrender.com/api/health` to return `{"status":"ok"}`. Then visit <https://iamsaadman.github.io/-Factory-Floor-Traffic-Bay-Interlock-System/> to use the full app.
 
-1. In Render, create or update a Blueprint from this repository. The checked-in [`render.yaml`](render.yaml) configures the Node service, SQLite disk, environment, and `/api/health` check.
-2. Wait for the service to deploy and for `https://factory-floor-interlock.onrender.com/api/health` to return `{"status":"ok"}`. If Render assigns a different service URL, set the GitHub Actions variable `VITE_API_BASE_URL` to that URL.
-
-### 2. Deploy the frontend on GitHub Pages
-
-1. In the GitHub repository, open **Settings → Pages** and choose **GitHub Actions** as the build and deployment source.
-2. If the Render URL differs from `https://factory-floor-interlock.onrender.com`, open **Settings → Secrets and variables → Actions → Variables** and create `VITE_API_BASE_URL` with the Render origin (no trailing slash or `/api` path). The workflow defaults to the Render URL above when no variable is set.
-3. Run **Deploy frontend to GitHub Pages** from the Actions tab, or push a change to `main`. The workflow builds the app with the project Pages path and deploys `frontend/dist`.
-4. Visit <https://iamsaadman.github.io/-Factory-Floor-Traffic-Bay-Interlock-System/>. The dashboard's REST calls and live event stream use the Render API.
-
-If the frontend reports a network/CORS error, verify the Render health URL and, if overridden, the GitHub Actions variable. Changing `VITE_API_BASE_URL` requires a new Pages build. The API is unauthenticated and is intended only for this assessment/demo; do not expose it to sensitive or safety-critical traffic.
+The API is unauthenticated and is intended only for this assessment/demo; do not expose it to sensitive or safety-critical traffic.
 
 Environment variables (optional):
 
